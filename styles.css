@@ -1154,6 +1154,41 @@ button {
   margin-top: 16px;
 }
 
+.agent-subhead {
+  margin: 12px 0 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-soft);
+}
+
+.agent-card-list {
+  margin: 8px 0 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.86rem;
+  color: var(--text-muted);
+}
+
+.agent-card-list li {
+  line-height: 1.45;
+}
+
+.agent-issue-link {
+  color: var(--primary);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.agent-issue-link:hover,
+.agent-issue-link:focus-visible {
+  text-decoration: underline;
+  color: var(--primary-hover);
+}
+
 .empty-state {
   text-align: center;
   padding: 40px 20px;

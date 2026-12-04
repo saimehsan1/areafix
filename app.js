@@ -12,6 +12,7 @@
   const {
     STATUS_FLOW,
     CATEGORY_META,
+    URGENCY_META,
     TrackerAgent,
     ReporterAgent,
     runFullPipeline
@@ -572,6 +573,65 @@
     const overdueList = issues.filter((i) => TrackerAgent.isOverdue(i));
     const container = document.getElementById("agentsSummaryPage");
 
+    // Intake Agent metrics
+    const totalReports = issues.length;
+    const avgConfidence = totalReports
+      ? Math.round(
+          (issues.reduce(
+            (sum, i) => sum + (i.intake && typeof i.intake.confidence === "number" ? i.intake.confidence : 0),
+            0
+          ) /
+            totalReports) *
+            100
+        )
+      : 0;
+    const extractedLocationCount = issues.filter(
+      (i) => i.intake && i.intake.extractedLocation && !i.intake.extractedLocation.includes("not specified")
+    ).length;
+    const photoCount = issues.filter((i) => Boolean((i.intake && i.intake.photoAttached) || i.photoDataUrl)).length;
+
+    const langCounts = {};
+    for (const item of issues) {
+      const lang = (item.intake && item.intake.languageDetected) || "Unknown";
+      langCounts[lang] = (langCounts[lang] || 0) + 1;
+    }
+    const languageBreakdown =
+      Object.keys(langCounts).length > 0
+        ? Object.entries(langCounts)
+            .sort((a, b) => b[1] - a[1])
+            .map(([lang, count]) => `${lang} (${count})`)
+            .join(" · ")
+        : "No reports yet";
+
+    const recentIssues = issues
+      .slice()
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+      .slice(0, 3);
+
+    // Triage Agent metrics
+    const urgencyCounts = { Critical: 0, High: 0, Medium: 0, Low: 0 };
+    let totalSlaHours = 0;
+    for (const item of issues) {
+      const urg = item.triage && item.triage.urgency;
+      if (urg && urgencyCounts[urg] !== undefined) urgencyCounts[urg]++;
+      totalSlaHours += (item.triage && item.triage.slaHours) || 0;
+    }
+    const avgSlaHours = totalReports ? Number((totalSlaHours / totalReports).toFixed(1)) : 0;
+    const urgentCount = summary.criticalOrHigh;
+
+    const topPriorityIssues = issues
+      .slice()
+      .sort((a, b) => {
+        const aResolved = a.tracker.currentStatus === "Resolved" ? 1 : 0;
+        const bResolved = b.tracker.currentStatus === "Resolved" ? 1 : 0;
+        if (aResolved !== bResolved) return aResolved - bResolved;
+        const aRank = (URGENCY_META[a.triage.urgency] && URGENCY_META[a.triage.urgency].rank) || 0;
+        const bRank = (URGENCY_META[b.triage.urgency] && URGENCY_META[b.triage.urgency].rank) || 0;
+        if (bRank !== aRank) return bRank - aRank;
+        return new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime();
+      })
+      .slice(0, 3);
+
     container.innerHTML = `
       <section class="summary-banner">
         <div class="summary-kicker">◈ Reporter Agent · Live Neighbourhood Bulletin</div>
@@ -585,7 +645,122 @@
 
       <div class="agents-overview-grid">
         <section class="card">
-          <h3>Department Workload</h3>
+          <div class="agent-panel-head">
+            <h3>1. Intake Agent — Extraction</h3>
+            <span class="badge badge-neutral">Avg ${avgConfidence}% conf.</span>
+          </div>
+          <dl class="kv-list">
+            <div class="kv-item">
+              <dt>Parsed Reports</dt>
+              <dd>${totalReports} report(s)</dd>
+            </div>
+            <div class="kv-item">
+              <dt>Extracted Locations</dt>
+              <dd>${extractedLocationCount} of ${totalReports}</dd>
+            </div>
+            <div class="kv-item">
+              <dt>Attached Photos</dt>
+              <dd>${photoCount} photo(s)</dd>
+            </div>
+            <div class="kv-item">
+              <dt>Language Breakdown</dt>
+              <dd>${escapeHtml(languageBreakdown)}</dd>
+            </div>
+          </dl>
+          <div class="agent-subhead">Recent Parsed Issues</div>
+          ${
+            recentIssues.length === 0
+              ? `<p style="color:var(--text-muted);margin:8px 0 0;">No parsed reports available.</p>`
+              : `<ul class="agent-card-list">
+                  ${recentIssues
+                    .map(
+                      (i) => `
+                    <li>
+                      <a href="#issue/${escapeHtml(i.id)}" class="agent-issue-link" data-id="${escapeHtml(i.id)}">
+                        ${escapeHtml(i.tracker.ticketId)}
+                      </a> — ${escapeHtml(i.intake.extractedLocation)} (${escapeHtml(i.intake.languageDetected)})
+                    </li>
+                  `
+                    )
+                    .join("")}
+                </ul>`
+          }
+        </section>
+
+        <section class="card">
+          <div class="agent-panel-head">
+            <h3>2. Triage Agent — Routing &amp; Urgency</h3>
+            <span class="badge ${urgentCount > 0 ? "badge-urg-High" : "badge-neutral"}">${urgentCount} urgent</span>
+          </div>
+          <dl class="kv-list">
+            <div class="kv-item">
+              <dt>Category Breakdown</dt>
+              <dd>⚡ Bijli (${summary.byCat.Bijli}) · 💧 Pani (${summary.byCat.Pani}) · 🕳️ Sewerage (${summary.byCat.Sewerage}) · 🧹 Safai (${summary.byCat.Safai})</dd>
+            </div>
+            <div class="kv-item">
+              <dt>Department Routing</dt>
+              <dd>WAPDA (${summary.byDept.WAPDA}) · WASA (${summary.byDept.WASA}) · Municipal (${summary.byDept.Municipal})</dd>
+            </div>
+            <div class="kv-item">
+              <dt>Urgency Mix</dt>
+              <dd>Critical (${urgencyCounts.Critical}) · High (${urgencyCounts.High}) · Medium (${urgencyCounts.Medium}) · Low (${urgencyCounts.Low})</dd>
+            </div>
+            <div class="kv-item">
+              <dt>Average SLA Target</dt>
+              <dd>${avgSlaHours}h</dd>
+            </div>
+          </dl>
+          <div class="agent-subhead">Top-Priority Routed Issues</div>
+          ${
+            topPriorityIssues.length === 0
+              ? `<p style="color:var(--text-muted);margin:8px 0 0;">No routed issues available.</p>`
+              : `<ul class="agent-card-list">
+                  ${topPriorityIssues
+                    .map(
+                      (i) => `
+                    <li>
+                      <a href="#issue/${escapeHtml(i.id)}" class="agent-issue-link" data-id="${escapeHtml(i.id)}">
+                        ${escapeHtml(i.tracker.ticketId)}
+                      </a> — ${escapeHtml(i.triage.urgency)} · ${escapeHtml(i.triage.department)} (${escapeHtml(i.triage.category)}, ${i.triage.slaHours}h SLA)
+                    </li>
+                  `
+                    )
+                    .join("")}
+                </ul>`
+          }
+        </section>
+
+        <section class="card">
+          <div class="agent-panel-head">
+            <h3>3. Tracker Agent — Unresolved Past SLA</h3>
+            <span class="badge ${overdueList.length > 0 ? "badge-reminder" : "badge-neutral"}">${overdueList.length} past SLA</span>
+          </div>
+          ${
+            overdueList.length === 0
+              ? `<p style="color:var(--text-muted);margin:8px 0 0;">All unresolved issues are currently within SLA.</p>`
+              : `<ul class="agent-card-list">
+                  ${overdueList
+                    .map(
+                      (i) => `
+                    <li>
+                      <a href="#issue/${escapeHtml(i.id)}" class="agent-issue-link overdue-link" data-id="${escapeHtml(i.id)}">
+                        ${escapeHtml(i.tracker.ticketId)}
+                      </a> — ${escapeHtml(i.intake.extractedLocation)} (${escapeHtml(i.triage.department)}, ${Math.round(
+                        TrackerAgent.getAgeHours(i)
+                      )}h elapsed, ${i.tracker.remindersSent} reminder(s))
+                    </li>
+                  `
+                    )
+                    .join("")}
+                </ul>`
+          }
+        </section>
+
+        <section class="card">
+          <div class="agent-panel-head">
+            <h3>4. Reporter Agent — Department Workload</h3>
+            <span class="badge badge-neutral">${summary.active} active</span>
+          </div>
           <dl class="kv-list">
             <div class="kv-item">
               <dt>WAPDA (Bijli)</dt>
@@ -605,29 +780,6 @@
             </div>
           </dl>
         </section>
-
-        <section class="card">
-          <h3>Tracker Agent — Unresolved Past SLA (${overdueList.length})</h3>
-          ${
-            overdueList.length === 0
-              ? `<p style="color:var(--text-muted);margin:8px 0 0;">All unresolved issues are currently within SLA.</p>`
-              : `<ul style="margin:8px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:8px;">
-                  ${overdueList
-                    .map(
-                      (i) => `
-                    <li>
-                      <a href="#issue/${escapeHtml(i.id)}" class="overdue-link" data-id="${escapeHtml(i.id)}" style="color:var(--primary);font-weight:700;">
-                        ${escapeHtml(i.tracker.ticketId)}
-                      </a> — ${escapeHtml(i.intake.extractedLocation)} (${escapeHtml(i.triage.department)}, ${Math.round(
-                        TrackerAgent.getAgeHours(i)
-                      )}h elapsed, ${i.tracker.remindersSent} reminder(s))
-                    </li>
-                  `
-                    )
-                    .join("")}
-                </ul>`
-          }
-        </section>
       </div>
     `;
 
@@ -645,7 +797,7 @@
       renderAgentsSummaryPage();
     });
 
-    container.querySelectorAll(".overdue-link").forEach((a) => {
+    container.querySelectorAll(".agent-issue-link").forEach((a) => {
       a.addEventListener("click", (e) => {
         e.preventDefault();
         navigateTo("detail", a.getAttribute("data-id"));
