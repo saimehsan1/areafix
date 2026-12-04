@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AreaFix — Neighbourhood Civic-Issues Agent</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <a href="#issues" class="brand" id="brandHomeLink">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <rect width="28" height="28" rx="8" fill="currentColor" />
+              <path d="M14 6L21 11.5V21H16.5V15.5H11.5V21H7V11.5L14 6Z" fill="white" />
+              <circle cx="20.5" cy="7.5" r="3" fill="#F59E0B" stroke="white" stroke-width="1.5" />
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">AreaFix</span>
+            <span class="brand-tag">علاقائی مسائل ایجنٹ · Civic AI</span>
+          </div>
+        </a>
+
+        <nav class="desktop-nav" aria-label="Primary navigation">
+          <button type="button" class="nav-pill" data-nav="report">
+            <span class="nav-icon" aria-hidden="true">＋</span>
+            <span>Report Issue</span>
+          </button>
+          <button type="button" class="nav-pill active" data-nav="issues">
+            <span class="nav-icon" aria-hidden="true">☰</span>
+            <span>Issues</span>
+            <span class="nav-badge" id="desktopIssuesCount">5</span>
+          </button>
+          <button type="button" class="nav-pill" data-nav="agents">
+            <span class="nav-icon" aria-hidden="true">◈</span>
+            <span>Summary &amp; Agents</span>
+          </button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" class="btn-ghost btn-sm" id="scanRemindersBtn" title="Run Tracker Agent reminder check">
+            <span aria-hidden="true">🔔</span>
+            <span class="hide-xs">Check Reminders</span>
+          </button>
+          <button type="button" class="btn-ghost btn-sm" id="resetDemoBtn" title="Reset sample data">
+            Reset Demo
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Toast Banner -->
+    <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+    <!-- Main Content -->
+    <main class="main-content" id="mainContent">
+      <!-- VIEW 1: ISSUES LIST & NEIGHBOURHOOD SUMMARY -->
+      <section id="view-issues" class="view active" aria-labelledby="issuesHeading">
+        <div class="page-header">
+          <div>
+            <h1 id="issuesHeading">Neighbourhood Issues</h1>
+            <p class="page-subtitle">
+              Tracked across <strong>WAPDA</strong>, <strong>WASA</strong> &amp; <strong>Municipal</strong> by 4 collaborating agents.
+            </p>
+          </div>
+          <div class="header-cta-group">
+            <button type="button" class="btn-primary" id="newReportQuickBtn">
+              <span>+ Report Civic Issue</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Reporter Agent Neighbourhood Summary Card -->
+        <section class="summary-banner" id="neighbourhoodSummaryCard" aria-label="Reporter Agent Neighbourhood Summary">
+          <!-- Populated dynamically by ReporterAgent -->
+        </section>
+
+        <!-- Filters & Search -->
+        <section class="filters-panel" aria-label="Filter issues">
+          <div class="search-row">
+            <div class="search-input-wrap">
+              <span class="search-icon" aria-hidden="true">🔍</span>
+              <input
+                type="search"
+                id="searchInput"
+                placeholder="Search Urdu, Roman Urdu, street, block, ticket ID..."
+                aria-label="Search issues"
+              />
+            </div>
+            <select id="categoryFilter" aria-label="Filter by category">
+              <option value="all">All Categories</option>
+              <option value="Bijli">Bijli (بجلی)</option>
+              <option value="Pani">Pani (پانی)</option>
+              <option value="Sewerage">Sewerage (سیوریج)</option>
+              <option value="Safai">Safai (صفائی)</option>
+            </select>
+            <select id="departmentFilter" aria-label="Filter by department">
+              <option value="all">All Departments</option>
+              <option value="WAPDA">WAPDA</option>
+              <option value="WASA">WASA</option>
+              <option value="Municipal">Municipal</option>
+            </select>
+          </div>
+
+          <div class="status-chips" role="tablist" aria-label="Filter by status">
+            <button type="button" class="chip active" data-status="all">All</button>
+            <button type="button" class="chip" data-status="Reported">Reported</button>
+            <button type="button" class="chip" data-status="Assigned">Assigned</button>
+            <button type="button" class="chip" data-status="In Progress">In Progress</button>
+            <button type="button" class="chip" data-status="Resolved">Resolved</button>
+            <button type="button" class="chip chip-alert" data-status="overdue">Needs Reminder</button>
+          </div>
+        </section>
+
+        <!-- Issues Grid / List -->
+        <div id="issuesList" class="issues-grid"></div>
+      </section>
+
+      <!-- VIEW 2: REPORT FORM -->
+      <section id="view-report" class="view" aria-labelledby="reportHeading">
+        <div class="page-header">
+          <div>
+            <h1 id="reportHeading">Report a Neighbourhood Issue</h1>
+            <p class="page-subtitle">
+              Type in <strong>Urdu (اردو)</strong> or <strong>Roman Urdu</strong>, or upload a photo. All 4 agents process your report automatically.
+            </p>
+          </div>
+          <button type="button" class="btn-ghost" data-nav="issues">← Back to Issues</button>
+        </div>
+
+        <div class="report-layout">
+          <form id="reportForm" class="card form-card" novalidate>
+            <div class="quick-examples">
+              <span class="quick-label">Try sample report:</span>
+              <button type="button" class="sample-pill" data-sample="bijli">⚡ Roman Urdu (Bijli)</button>
+              <button type="button" class="sample-pill" data-sample="sewerage">🕳️ Urdu Script (Sewerage)</button>
+              <button type="button" class="sample-pill" data-sample="pani">💧 Roman Urdu (Pani)</button>
+              <button type="button" class="sample-pill" data-sample="safai">🧹 Urdu + Roman (Safai)</button>
+            </div>
+
+            <div class="field">
+              <label for="reportText">
+                Describe the issue (Urdu / Roman Urdu)
+                <span class="urdu-hint" dir="rtl">اپنا مسئلہ اردو یا رومن اردو میں لکھیں</span>
+              </label>
+              <textarea
+                id="reportText"
+                rows="4"
+                dir="auto"
+                placeholder="e.g. Gulshan Block 4 gali no 7 mein kal raat se bijli nahi aa rahi, transformer se sparking ho rahi hai — یا گلی نمبر 3 میں سیوریج کا پانی جمع ہے"
+              ></textarea>
+              <p class="field-help">
+                Include street/block/mohalla if possible, or attach a photo below.
+              </p>
+            </div>
+
+            <div class="field-row-2">
+              <div class="field">
+                <label for="locationHint">Optional Location Pin / Area (if not in text)</label>
+                <input
+                  type="text"
+                  id="locationHint"
+                  dir="auto"
+                  placeholder="e.g. Johar Town Block G, Street 12"
+                />
+              </div>
+              <div class="field">
+                <label for="reporterName">Resident Name / Contact (optional)</label>
+                <input
+                  type="text"
+                  id="reporterName"
+                  placeholder="e.g. Bilal Ahmed (House 42-B)"
+                />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="photoInput">Upload Photo Evidence (optional)</label>
+              <div class="upload-dropzone" id="uploadDropzone">
+                <input type="file" id="photoInput" accept="image/*" class="sr-only" />
+                <div class="upload-empty" id="uploadEmpty">
+                  <div class="upload-icon" aria-hidden="true">📷</div>
+                  <p><strong>Tap to upload or take a photo</strong> (JPG, PNG, WebP)</p>
+                  <p class="upload-sub">Intake Agent inspects photo filename, visual tone &amp; context if text is brief</p>
+                  <div class="upload-btns">
+                    <button type="button" class="btn-secondary btn-sm" id="choosePhotoBtn">Choose Photo</button>
+                    <button type="button" class="btn-ghost btn-sm" id="attachDemoPhotoBtn">Use Sample Site Photo</button>
+                  </div>
+                </div>
+                <div class="upload-preview hidden" id="uploadPreview">
+                  <img id="previewImage" src="" alt="Uploaded civic issue preview" />
+                  <div class="upload-preview-meta">
+                    <span id="previewMetaText">photo.jpg</span>
+                    <button type="button" class="btn-ghost btn-sm" id="removePhotoBtn">Remove</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div id="formError" class="form-error hidden" role="alert"></div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-primary btn-lg" id="submitReportBtn">
+                <span>Submit &amp; Run 4 Agents</span>
+              </button>
+            </div>
+          </form>
+
+          <!-- Live 4-Agent Pipeline Sidebar -->
+          <aside class="card pipeline-card" aria-label="4-Agent Live Pipeline">
+            <div class="pipeline-header">
+              <h2>4-Agent Civic Pipeline</h2>
+              <span class="badge badge-neutral" id="pipelineStatusBadge">Ready</span>
+            </div>
+            <p class="pipeline-intro">
+              When you submit a report, these four specialized agents collaborate sequentially:
+            </p>
+
+            <ol class="agent-steps" id="livePipelineSteps">
+              <li class="agent-step" data-agent="intake">
+                <div class="agent-step-dot">1</div>
+                <div class="agent-step-body">
+                  <div class="agent-step-title">Intake Agent</div>
+                  <div class="agent-step-desc">Extracts location, street/block &amp; core problem from Urdu, Roman Urdu, or photo.</div>
+                  <div class="agent-step-output hidden" id="stepOut-intake"></div>
+                </div>
+              </li>
+              <li class="agent-step" data-agent="triage">
+                <div class="agent-step-dot">2</div>
+                <div class="agent-step-body">
+                  <div class="agent-step-title">Triage Agent</div>
+                  <div class="agent-step-desc">Categorises (Bijli / Pani / Sewerage / Safai), sets urgency &amp; assigns WAPDA / WASA / Municipal.</div>
+                  <div class="agent-step-output hidden" id="stepOut-triage"></div>
+                </div>
+              </li>
+              <li class="agent-step" data-agent="tracker">
+                <div class="agent-step-dot">3</div>
+                <div class="agent-step-body">
+                  <div class="agent-step-title">Tracker Agent</div>
+                  <div class="agent-step-desc">Initialises timeline (Reported → Assigned → In Progress → Resolved) &amp; SLA reminder timer.</div>
+                  <div class="agent-step-output hidden" id="stepOut-tracker"></div>
+                </div>
+              </li>
+              <li class="agent-step" data-agent="reporter">
+                <div class="agent-step-dot">4</div>
+                <div class="agent-step-body">
+                  <div class="agent-step-title">Reporter Agent</div>
+                  <div class="agent-step-desc">Writes clear status update in Urdu (اردو) &amp; refreshes neighbourhood summary.</div>
+                  <div class="agent-step-output hidden" id="stepOut-reporter"></div>
+                </div>
+              </li>
+            </ol>
+
+            <div id="pipelineDoneActions" class="pipeline-done hidden">
+              <button type="button" class="btn-primary btn-full" id="openCreatedIssueBtn">
+                View Issue Timeline &amp; Urdu Update →
+              </button>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- VIEW 3: ISSUE DETAIL WITH TIMELINE -->
+      <section id="view-detail" class="view" aria-labelledby="detailHeading">
+        <div id="issueDetailContainer"></div>
+      </section>
+
+      <!-- VIEW 4: NEIGHBOURHOOD SUMMARY & AGENT WORKSPACE -->
+      <section id="view-agents" class="view" aria-labelledby="agentsHeading">
+        <div class="page-header">
+          <div>
+            <h1 id="agentsHeading">Neighbourhood Summary &amp; Agent Activity</h1>
+            <p class="page-subtitle">
+              Live digest by the <strong>Reporter Agent</strong> and reminder queue from the <strong>Tracker Agent</strong>.
+            </p>
+          </div>
+          <button type="button" class="btn-ghost" data-nav="issues">← Back to Issues</button>
+        </div>
+        <div id="agentsSummaryPage"></div>
+      </section>
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="mobile-bottom-nav" aria-label="Mobile navigation">
+      <button type="button" class="mobile-nav-btn active" data-nav="issues">
+        <span class="m-icon" aria-hidden="true">☰</span>
+        <span>Issues</span>
+      </button>
+      <button type="button" class="mobile-nav-btn mobile-nav-primary" data-nav="report">
+        <span class="m-icon" aria-hidden="true">＋</span>
+        <span>Report</span>
+      </button>
+      <button type="button" class="mobile-nav-btn" data-nav="agents">
+        <span class="m-icon" aria-hidden="true">◈</span>
+        <span>Summary</span>
+      </button>
+    </nav>
+  </div>
+
+  <script src="agents.js"></script>
+  <script src="seed.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
